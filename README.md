@@ -7,32 +7,65 @@ The device enumerates as a USB CDC serial device. A host application sends simpl
 over the virtual serial port to set PWM duty cycles on four independent output channels (PA0-PA3),
 driving analog meter needle movements.
 
+The matching host application is [perf-meters](https://github.com/sjm42/perf-meters), which shows
+the CPU, network, disk and memory load of a computer.
+
+## Features
+
+- Four independent PWM outputs at 50 kHz, with 256 needle positions each
+- Standard USB serial port with a simple 4-byte protocol
+- Needle sweep at power-up, cancelled by the first command
+- Outputs return to minimum if the host goes silent, or USB is suspended or disconnected
+- Recovers from faults by itself, with a hardware watchdog as a backup
+- Unique USB serial number for each device, and the firmware version in the USB device release
+- Protocol, timeouts and USB handling are covered by tests that run without hardware
+
+## Contents
+
+- [Hardware](#hardware)
+- [USB Device Info](#usb-device-info)
+- [Serial Protocol](#serial-protocol)
+- [Startup Behavior](#startup-behavior)
+- [Internals](#internals)
+- [Building](#building)
+- [Flashing](#flashing)
+- [Development Notes](#development-notes)
+- [Dependencies](#dependencies)
+- [License](#license)
+
+See [CHANGELOG.md](CHANGELOG.md) for what has changed between versions.
+
 ## Hardware
 
 - **MCU**: STM32F411CEU6 (Cortex-M4F, 512K Flash, 128K RAM)
-- **Board**: WeAct Blackpill F411
+- **Board**: WeAct BlackPill F411
 - **Crystal**: 25 MHz HSE, system clock configured to 84 MHz
 - **PWM outputs**: TIM5 channels on PA0, PA1, PA2, PA3 (50 kHz)
-- **Status LED**: PC13 (active low, blinks briefly on PWM updates)
+- **Status LED**: PC13 (active low, lit for 10 ms after each valid command)
 - **USB**: OTG_FS on PA11/PA12
+
+Connect each meter between its output and GND, through a series resistor. The average voltage goes
+from almost zero to nearly 3.3 V, so choose the resistor for full deflection at 3.3 V: about
+3.3 kΩ in total, including the meter itself, for a 1 mA meter.
 
 ## USB Device Info
 
-| Field        | Value              |
-|--------------|--------------------|
-| VID          | `0x16c0`           |
-| PID          | `0x27dd`           |
-| Class        | CDC (Virtual COM)  |
-| Manufacturer | Siuro Hacklab      |
-| Product      | PWM Controller     |
-| Device release | Generated from the crate version (`major.minor.patch -> 0xMMmp`) |
-| Serial       | MCU lot, wafer number, X/Y coordinates |
+| Field | Value |
+|-------|-------|
+| VID | `0x16c0` |
+| PID | `0x27dd` |
+| Class | CDC (Virtual COM) |
+| Manufacturer | Siuro Hacklab |
+| Product | PWM Controller |
+| Device release | Generated from the crate version (`major.minor.patch -> 0xMMmp`, 1.2.3 is `0x0123`) |
+| Serial | `<lot>-<wafer>-<x>-<y>` from the unique ID of the MCU |
 
-The serial number includes all MCU unique-ID fields. This changes serial numbers produced by
-older firmware, so update any Linux `/dev/serial/by-id/` paths or device-selection rules in the host
-application. The VID/PID are unchanged. Device release encoding requires major <= 99, minor <= 9
-and patch <= 9; unsupported versions fail the build with an explanatory error. Prerelease/build
-suffixes do not change the release descriptor.
+On Linux the port is typically `/dev/ttyACM0`. The links in `/dev/serial/by-id/` contain the serial
+number, so they tell several devices apart. The wafer number was added in 1.1.0: when upgrading from
+an older version, update any such paths or device-selection rules in the host application.
+
+Device release encoding requires major <= 99, minor <= 9 and patch <= 9; unsupported versions fail
+the build with an explanatory error. Prerelease/build suffixes do not change the release descriptor.
 
 ## Serial Protocol
 
@@ -45,7 +78,7 @@ Byte 2: 0x30 + channel  (channel 0-3)
 Byte 3: duty value  (0-255)
 ```
 
-The original duty scaling is preserved: `max(1, floor(value * timer_period / 256))` timer ticks.
+The duty is `max(1, floor(value * timer_period / 256))` timer ticks.
 A value of 0 sets the minimum duty (one timer tick, not fully off); 255 is slightly below 100% duty.
 
 Commands may be split across reads or combined in one USB packet. An incomplete command expires
@@ -71,6 +104,13 @@ Set channel 2 to half of max value:
 0xFD 0x02 0x32 0x80
 ```
 
+The same from a Linux shell, using Bash. The needle returns to minimum after 10 seconds:
+
+```bash
+stty -F /dev/ttyACM0 raw -echo
+printf '\xfd\x02\x32\x80' > /dev/ttyACM0
+```
+
 ## Startup Behavior
 
 On power-up, after a 2-second delay the firmware ramps all four channels up and back down,
@@ -78,6 +118,8 @@ finishing at minimum around 7.2 seconds after initialization. The first valid ho
 the entire animation, including during the initial delay. Disconnect also cancels it. Reconnecting
 does not restart the animation. Software and watchdog resets suppress the sweep.
 When a command takes over during the animation, channels the host has not set return to minimum.
+
+## Internals
 
 One RTIC task services USB, command parsing, animation, timeouts, PWM and the status LED. It polls
 USB at 1 ms intervals with up to four 64-byte reads per iteration, applying the latest value for
@@ -92,7 +134,7 @@ re-enumeration, including after a rapid reset with the cable attached.
 
 ## Building
 
-Requires the `thumbv7em-none-eabihf` Rust target:
+Requires stable Rust, which `rust-toolchain.toml` selects, and the `thumbv7em-none-eabihf` target:
 
 ```bash
 rustup target add thumbv7em-none-eabihf
@@ -119,15 +161,26 @@ package version.
 
 ## Flashing
 
-Flash the resulting binary to the Blackpill using your preferred method (ST-Link, DFU, etc.)
-or use the utility script:
+The `build` script builds the firmware and flashes it to the BlackPill in either of two ways.
+
+With a debug probe such as ST-Link, using `cargo flash` from
+[probe-rs](https://probe.rs/docs/getting-started/installation/):
 
 ```bash
-# Example using probe-rs
 ./build f
-# or
+```
+
+Over USB with the DFU bootloader of the MCU, using `dfu-util` and
+[`cargo-binutils`](https://github.com/rust-embedded/cargo-binutils):
+
+```bash
+cargo install cargo-binutils
+rustup component add llvm-tools
 ./build d
 ```
+
+The script waits for the board to be in DFU mode: hold down BOOT0, press and release NRST, and then
+release BOOT0. Press NRST afterwards if the new firmware does not start by itself.
 
 ## Development Notes
 
@@ -141,7 +194,8 @@ or use the utility script:
 - Run `cargo audit` to check the workspace lockfile for advisories. The current `bare-metal`
   deprecation warnings come through `cortex-m` and `stm32f4xx-hal`; there is no patched version
   for RUSTSEC-2026-0110.
-- Contributor guidance lives in `AGENTS.md`. Agent-specific workflow notes live in `CLAUDE.md`.
+- Contributor guidance lives in `AGENTS.md`, also for coding agents; `CLAUDE.md` only refers to it.
+  User-visible changes are recorded in `CHANGELOG.md`.
 
 ### Hardware validation
 
@@ -149,9 +203,9 @@ Host tests do not exercise the STM32 USB controller, timer registers, reset flag
 deploying this firmware, validate the following on a BlackPill (these bench checks remain pending):
 
 1. Enumerate on Linux with the cable attached at boot, reconnect, and reset/reflash without
-   unplugging. Confirm the new serial number and the existing VID/PID and CDC descriptors.
+   unplugging. Confirm the serial number, VID/PID, device release and CDC descriptors.
 2. Send individual, fragmented and batched four-byte commands; verify the intended PA0-PA3
-   channels at 50 kHz, including values 0, 128 and 255 with the original duty scaling.
+   channels at 50 kHz, including the duty scaling of values 0, 128 and 255.
 3. Stop valid commands and confirm all channels return to minimum after 10 seconds. Send updates
    nine seconds apart and confirm they are held. Malformed bytes must not postpone the timeout.
 4. Interrupt a partial frame, wait at least 100 ms, then send a fresh command. Also reset or suspend
