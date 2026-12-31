@@ -3,6 +3,7 @@
 [package]
 authors = ["Sami J. Mäkinen <sjm@iki.fi>"]
 edition = "2024"
+license = "MIT OR Apache-2.0"
 readme = "README.md"
 name = "vumeter_usb"
 version = "1.1.0"
