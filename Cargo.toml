@@ -18,7 +18,9 @@ cortex-m = { version = "0.7", features = ["critical-section-single-core"] }
 cortex-m-rt = "0.7"
 heapless =  "0.9"
 rtic = { version = "2.4", features = ["thumbv7-backend"] }
-rtic-monotonics = { version = "2.2", features = ["stm32f411ce", "stm32_tim2"] }
+rtic-monotonics = { version = "3.1", features = ["stm32_tim2"] }
+# Not used directly: its feature selects the chip for rtic-monotonics.
+stm32-metapac = { version = "21", features = ["stm32f411ce"] }
 stm32f4xx-hal = { version = "0.23", features = ["stm32f411", "usb_fs"] }
 usb-device = "0.3"
 usbd-serial = "0.2"

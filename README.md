@@ -218,7 +218,8 @@ deploying this firmware, validate the following on a BlackPill (these bench chec
 ## Dependencies
 
 - [`rtic`](https://rtic.rs/) and [`rtic-monotonics`](https://github.com/rtic-rs/rtic) provide the
-  task runtime and TIM2 monotonic timer.
+  task runtime and TIM2 monotonic timer. The `stm32-metapac` dependency only selects the chip for the
+  latter.
 - [`stm32f4xx-hal`](https://github.com/stm32-rs/stm32f4xx-hal) provides the STM32F411 hardware
   abstraction layer.
 - [`usb-device`](https://github.com/rust-embedded-community/usb-device) and

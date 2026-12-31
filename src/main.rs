@@ -134,7 +134,7 @@ mod app {
         let mut led = gpioc.pc13.into_push_pull_output().erase();
         led.set_high();
 
-        Mono::start(rcc.clocks.timclk1().raw());
+        Mono::start(rcc.clocks.timclk1().raw(), Priority::rtic_default());
 
         let (_manager, (c0, c1, c2, c3)) = dp.TIM5.pwm_hz(50.kHz(), &mut rcc);
         let mut channels = [
@@ -185,7 +185,7 @@ mod app {
                 led,
                 usb_device,
                 serial,
-                control: Controller::new(Mono::now().ticks() / 1000, !fault_boot),
+                control: Controller::new(Mono::now().as_ticks() / 1000, !fault_boot),
             },
         )
     }
@@ -202,7 +202,7 @@ mod app {
     #[task(priority = 2, local = [watchdog, pwm, led, usb_device, serial, control])]
     async fn service(ctx: service::Context) {
         loop {
-            let now_ms = Mono::now().ticks() / 1000;
+            let now_ms = Mono::now().as_ticks() / 1000;
             usb::service(ctx.local.usb_device, ctx.local.serial, ctx.local.control, now_ms)
                 .expect("USB receive failed");
             ctx.local.control.tick(now_ms);

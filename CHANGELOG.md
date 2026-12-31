@@ -24,6 +24,8 @@ for the routine `cargo update` commits (over 400 of them), which only touch
 
 ### Changed
 
+- Updated dependencies, including `rtic-monotonics` 3.1. The firmware behaves the
+  same as before.
 - Renamed `LICENSE` to `LICENSE-MIT`.
 
 ## [1.1.0] - 2026-11-07
