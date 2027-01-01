@@ -6,7 +6,7 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 readme = "README.md"
 name = "vumeter_usb"
-version = "1.1.1"
+version = "1.1.2"
 
 [workspace]
 members = ["tests/host"]

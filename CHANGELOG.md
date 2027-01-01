@@ -13,6 +13,12 @@ for the routine `cargo update` commits (over 400 of them), which only touch
 
 ## [Unreleased]
 
+## [1.1.2] - 2027-01-01
+
+### Changed
+
+- Updated dependencies. The firmware behaves the same as before.
+
 ## [1.1.1] - 2026-12-31
 
 ### Added
@@ -228,7 +234,8 @@ Commits: "Initial commit" (b5a67c4), "trying..." (625d45f), "readme" (04ce03b),
 cmd args" (4d25c00), "oops" (b4de370), "tweaks" (ade82e9), "Use busy pin &
 watchdog" (cb6cebe), "cargo update" (2a4c7be)
 
-[Unreleased]: https://github.com/sjm42/vumeter-usb/compare/fb60299...master
+[Unreleased]: https://github.com/sjm42/vumeter-usb/compare/f6f14f8...master
+[1.1.2]: https://github.com/sjm42/vumeter-usb/compare/fb60299...f6f14f8
 [1.1.1]: https://github.com/sjm42/vumeter-usb/compare/e1587f8...fb60299
 [1.1.0]: https://github.com/sjm42/vumeter-usb/compare/e335c6e...e1587f8
 [1.0.4]: https://github.com/sjm42/vumeter-usb/compare/71aeb68...e335c6e
